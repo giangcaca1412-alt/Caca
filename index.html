@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Giang's HSK 5 & HR Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background-color: #f8fafc; font-family: 'Segoe UI', sans-serif; touch-action: manipulation; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .nav-active { color: #4f46e5 !important; border-top: 3px solid #4f46e5; }
+        .grid-line { stroke: #e2e8f0; stroke-width: 1.5; stroke-dasharray: 8,4; }
+        .recording { animation: pulse 1.5s infinite; background-color: #ef4444 !important; color: white !important; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- PHẦN 1: HEADER & CÀI ĐẶT CHUNG -->
+    <div class="bg-white p-5 shadow-sm sticky top-0 z-50 flex justify-between items-center">
+        <div>
+            <h1 class="font-black italic text-indigo-600 text-xl">HSK 5 PRO HUB</h1>
+            <p id="dataCount" class="text-[10px] font-bold text-slate-400 uppercase">Chưa có dữ liệu</p>
+        </div>
+        <label class="bg-indigo-50 p-3 rounded-2xl cursor-pointer hover:bg-indigo-100 transition-all">
+            <i class="fas fa-file-upload text-indigo-600"></i>
+            <input type="file" id="masterFile" class="hidden" accept=".xlsx, .xls">
+        </label>
+    </div>
+
+    <!-- PHẦN 2: NỘI DUNG CÁC MỤC -->
+    <main class="p-4 max-w-md mx-auto">
+        
+        <!-- MỤC 1: KIỂM TRA (NGHE - NÓI - VIẾT) -->
+        <div id="tab-test" class="tab-content active space-y-4">
+            <div class="flex justify-end items-center gap-2 mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase">Gợi ý</span>
+                <button id="hintBtn" onclick="toggleHint()" class="w-12 h-6 bg-slate-200 rounded-full relative p-1 transition-all">
+                    <div id="dot" class="w-4 h-4 bg-white rounded-full transition-all"></div>
+                </button>
+            </div>
+
+            <div class="bg-white p-6 rounded-[3rem] shadow-sm flex flex-col items-center">
+                <div class="flex gap-6 mb-6">
+                    <button onclick="speak()" class="w-20 h-20 bg-indigo-600 text-white rounded-full shadow-xl flex items-center justify-center active:scale-90"><i class="fas fa-volume-up text-2xl"></i></button>
+                    <button id="micBtn" onclick="startMic()" class="w-20 h-20 bg-slate-100 text-slate-400 rounded-full shadow-md flex items-center justify-center active:scale-90"><i class="fas fa-microphone text-2xl"></i></button>
+                </div>
+                <div id="wordInfo" class="text-center opacity-0 transition-opacity">
+                    <p id="txtPinyin" class="text-indigo-500 font-black italic text-2xl"></p>
+                    <p id="txtMeaning" class="text-slate-400 text-xs font-bold uppercase"></p>
+                </div>
+            </div>
+
+            <div class="bg-white mx-auto w-[320px] h-[320px] rounded-[2.5rem] shadow-inner relative flex items-center justify-center overflow-hidden border-4 border-white">
+                <svg style="position: absolute; width:100%; height:100%; pointer-events: none;">
+                    <line x1="50%" y1="0" x2="50%" y2="100%" class="grid-line" />
+                    <line x1="0" y1="50%" x2="100%" y2="50%" class="grid-line" />
+                </svg>
+                <div id="writerTarget"></div>
+            </div>
+            
+            <p id="status" class="text-center font-bold text-[10px] uppercase tracking-widest h-4 text-slate-300"></p>
+
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="writer.animateCharacter()" class="bg-white py-4 rounded-2xl font-black text-[11px] text-indigo-600 shadow-sm">XEM MẪU</button>
+                <button onclick="loadNext()" class="bg-indigo-600 py-4 rounded-2xl font-black text-[11px] text-white shadow-lg">TỪ TIẾP THEO</button>
+            </div>
+        </div>
+
+        <!-- MỤC 2: TRA CỨU DANH SÁCH -->
+        <div id="tab-list" class="tab-content space-y-4">
+            <div class="relative">
+                <i class="fas fa-search absolute left-4 top-4 text-slate-300"></i>
+                <input type="text" oninput="search(this.value)" placeholder="Tìm kiếm từ vựng..." class="w-full p-4 pl-12 rounded-2xl bg-white shadow-sm outline-none font-bold text-sm">
+            </div>
+            <div id="searchResult" class="space-y-2"></div>
+        </div>
+
+        <!-- MỤC 3: HÀNH CHÍNH NHÂN SỰ (HR) -->
+        <div id="tab-hr" class="tab-content space-y-4">
+            <div class="bg-gradient-to-br from-indigo-600 to-blue-700 p-8 rounded-[2.5rem] text-white">
+                <h2 class="text-xl font-black mb-2 italic">HR Portal</h2>
+                <p class="text-xs opacity-80">Ghi chú và kiến thức hành chính nhân sự công ty Trung Quốc.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-50">
+                    <i class="fas fa-file-invoice-dollar text-indigo-500 mb-2"></i>
+                    <p class="font-black text-xs">Deal lương HSK 5</p>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-50">
+                    <i class="fas fa-users-cog text-indigo-500 mb-2"></i>
+                    <p class="font-black text-xs">Quản lý kho</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- PHẦN 3: THANH ĐIỀU HƯỚNG DƯỚI CÙNG -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 flex justify-around items-center py-3 z-50 shadow-2xl">
+        <button onclick="switchTab('tab-test', this)" class="nav-btn nav-active flex flex-col items-center gap-1">
+            <i class="fas fa-pen-nib text-lg"></i><span class="text-[9px] font-black uppercase">Kiểm tra</span>
+        </button>
+        <button onclick="switchTab('tab-list', this)" class="nav-btn flex flex-col items-center gap-1 text-slate-300">
+            <i class="fas fa-list text-lg"></i><span class="text-[9px] font-black uppercase">Danh sách</span>
+        </button>
+        <button onclick="switchTab('tab-hr', this)" class="nav-btn flex flex-col items-center gap-1 text-slate-300">
+            <i class="fas fa-briefcase text-lg"></i><span class="text-[9px] font-black uppercase">Nhân sự</span>
+        </button>
+    </nav>
+
+    <script>
+        let vocab = [];
+        let writer, current, isHint = false;
+
+        // Xử lý nạp File Excel Tự Động
+        document.getElementById('masterFile').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const workbook = XLSX.read(evt.target.result, {type: 'binary'});
+                const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                vocab = data.map(r => ({
+                    h: String(r['Từ vựng'] || r['Hán tự'] || r['Từ'] || ''),
+                    p: String(r['Phiên âm'] || r['Pinyin'] || ''),
+                    m: String(r['Nghĩa'] || r['Giải nghĩa'] || '')
+                })).filter(x => x.h && x.h !== 'undefined');
+                document.getElementById('dataCount').innerText = `Đã nạp: ${vocab.length} từ`;
+                loadNext();
+            };
+            reader.readAsBinaryString(e.target.files[0]);
+        });
+
+        // Chấm phát âm (Nói)
+        function startMic() {
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Speech) return alert("Trình duyệt không hỗ trợ nhận dạng giọng nói");
+            const rec = new Speech();
+            rec.lang = 'zh-CN';
+            rec.onstart = () => document.getElementById('micBtn').classList.add('recording');
+            rec.onend = () => document.getElementById('micBtn').classList.remove('recording');
+            rec.onresult = (e) => {
+                const res = e.results[0][0].transcript;
+                if (res.includes(current.h)) {
+                    showSuccess("PHÁT ÂM CHUẨN!");
+                    document.getElementById('wordInfo').style.opacity = "1";
+                } else {
+                    showError(`BẠN NÓI: ${res}?`);
+                }
+            };
+            rec.start();
+        }
+
+        // Chấm viết (Vẽ)
+        function initWriter(word) {
+            document.getElementById('writerTarget').innerHTML = '';
+            writer = HanziWriter.create('writerTarget', word, {
+                width: 300, height: 300, padding: 5,
+                showCharacter: false, showOutline: false,
+                drawingWidth: 20, strokeColor: '#1e293b', highlightColor: '#ef4444'
+            });
+            writer.quiz({
+                onMistake: () => showError("SAI NÉT RỒI!"),
+                onComplete: () => {
+                    showSuccess("VIẾT ĐÚNG RỒI!");
+                    document.getElementById('wordInfo').style.opacity = "1";
+                }
+            });
+        }
+
+        function switchTab(id, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('nav-active', 'text-slate-300'));
+            document.getElementById(id).classList.add('active');
+            btn.classList.add('nav-active');
+            if (id === 'tab-list') search('');
+        }
+
+        function toggleHint() {
+            isHint = !isHint;
+            document.getElementById('dot').style.transform = isHint ? "translateX(24px)" : "translateX(0)";
+            document.getElementById('hintBtn').style.backgroundColor = isHint ? "#4f46e5" : "#e2e8f0";
+            document.getElementById('wordInfo').style.opacity = isHint ? "1" : "0";
+            if (writer) isHint ? writer.showOutline() : writer.hideOutline();
+        }
+
+        function speak() {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(current.h);
+            u.lang = 'zh-CN'; u.rate = 0.7;
+            window.speechSynthesis.speak(u);
+        }
+
+        function loadNext() {
+            if (vocab.length === 0) return alert("Giang hãy nạp file Excel trước nhé!");
+            current = vocab[Math.floor(Math.random() * vocab.length)];
+            document.getElementById('txtPinyin').innerText = current.p;
+            document.getElementById('txtMeaning').innerText = current.m;
+            document.getElementById('wordInfo').style.opacity = isHint ? "1" : "0";
+            initWriter(current.h);
+            if(isHint) writer.showOutline();
+            document.getElementById('status').innerText = 'ĐANG ĐỢI...';
+            document.getElementById('status').style.color = '#cbd5e1';
+        }
+
+        function search(val) {
+            const filtered = vocab.filter(x => x.h.includes(val) || x.m.toLowerCase().includes(val.toLowerCase()));
+            document.getElementById('searchResult').innerHTML = filtered.map(x => `
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-50">
+                    <p class="font-black text-indigo-600 text-lg">${x.h}</p>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">${x.p} - ${x.m}</p>
+                </div>
+            `).join('');
+        }
+
+        function showError(m) { 
+            const s = document.getElementById('status');
+            s.innerText = m; s.style.color = '#ef4444'; 
+        }
+        function showSuccess(m) { 
+            const s = document.getElementById('status');
+            s.innerText = m; s.style.color = '#10b981'; 
+        }
+
+        window.onload = () => { if(vocab.length > 0) loadNext(); };
+    </script>
+</body>
+</html>
